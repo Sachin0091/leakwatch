@@ -1,0 +1,50 @@
+# Leakwatch configuration
+
+# What to watch for. Matching only reads public posts; it never touches the organisations' systems.
+watchlist:
+  domains: []      # e.g. [mycompany.com, mycompany.in]  (subdomains match too)
+  tlds: [np]       # every site or email address ending in .np
+  countries: [NP]  # ransomware victims recorded in this country
+  # whole words, any case. Add Nepali organisations that use .com names here or under domains.
+  keywords: [Nepal, Nepali, Nepalese, Kathmandu, Lalitpur, Pokhara, Biratnagar, Birgunj]
+
+database: data/leakwatch.db
+
+# Unmatched findings older than this are not stored. Watchlist matches are always kept.
+max_age_days: 365
+
+tor:
+  proxy: 127.0.0.1:9050    # Tor service. Tor Browser uses 127.0.0.1:9150
+
+alerts:
+  # The URL is read from this environment variable so it never sits in this file.
+  webhook_env: LEAKWATCH_WEBHOOK
+  format: slack            # slack | discord | json
+
+sources:
+  # Verified breaches, including dumps circulated for free. Data: haveibeenpwned.com (CC BY 4.0)
+  - name: Have I Been Pwned
+    type: hibp
+    url: https://haveibeenpwned.com/api/v3/breaches
+    interval_minutes: 360
+
+  # Victims named on ransomware groups' dark web leak sites. One download per 30 minutes is allowed.
+  - name: Ransomware.live
+    type: victims
+    url: https://data.ransomware.live/victims.json
+    interval_minutes: 120
+
+  - name: DataBreaches.net
+    type: rss
+    url: https://databreaches.net/feed/
+    interval_minutes: 60
+
+  # A dark web page you are allowed to monitor. Only this listing page is read:
+  # post links are not followed and nothing is downloaded.
+  # - name: Example leak forum
+  #   type: html
+  #   url: http://REPLACE_WITH_ADDRESS.onion/forum/databases
+  #   interval_minutes: 180
+  #   item: "tr.thread"       # CSS selector for one post
+  #   title: "a.subject"      # CSS selector for the title, inside the item
+  #   date: "time"            # optional

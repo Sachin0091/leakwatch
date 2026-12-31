@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leakwatch</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+<header>
+  <h1><a href="/">Leakwatch</a></h1>
+  {% if watching %}<p>Watching {{ watching|join(', ') }}</p>
+  {% else %}<p>No watchlist yet. Add your domains to <code>config.yaml</code> and restart.</p>{% endif %}
+</header>
+<main>
+  {% if open_matches %}
+  <p class="notice"><strong>{{ open_matches }} open {{ 'match' if open_matches == 1 else 'matches' }}</strong> for your watchlist.
+    <a href="{{ url_for('index', severity='matched') }}">Show</a></p>
+  {% endif %}
+
+  <form class="filters" method="get" action="/">
+    <label>Search <input type="search" name="q" value="{{ f.q }}"></label>
+    <label>Show <select name="severity">
+      <option value="">All leaks</option>
+      <option value="matched" {{ 'selected' if f.severity == 'matched' }}>My matches</option></select></label>
+    <label>Source <select name="source"><option value="">Any</option>
+      {% for s in sources %}<option {{ 'selected' if f.source == s.name }}>{{ s.name }}</option>{% endfor %}</select></label>
+    <label>Type <select name="tag"><option value="">Any</option>
+      {% for t in ['free', 'for sale', 'ransomware', 'unverified'] %}<option {{ 'selected' if f.tag == t }}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Status <select name="status"><option value="">Any</option>
+      {% for s in statuses %}<option {{ 'selected' if f.status == s }}>{{ s }}</option>{% endfor %}</select></label>
+    <button>Apply</button>
+  </form>
+
+  <div class="count"><span>{{ '{:,}'.format(total) }} {{ 'leak' if total == 1 else 'leaks' }}</span>
+    <a href="{{ url_for('export', **query) }}">Download CSV</a></div>
+
+  {% for r in rows %}
+  <article id="f{{ r.id }}" class="{{ r.severity }}">
+    <div class="body">
+      <h2>{% if r.url and r.url is not onion %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</h2>
+      <p class="meta">No. {{ r.id }} · {{ r.published or 'No date' }} · {{ r.source }}{% if r.records %} · {{ '{:,}'.format(r.records) }} records{% endif %}
+        {% for t in r.tags %}<span class="tag">{{ t }}</span>{% endfor %}</p>
+      {% if r.matched %}<p class="match">Matches {{ r.matched|join(', ') }}</p>{% endif %}
+      {% if r.summary %}<p>{{ r.summary }}</p>{% endif %}
+      {% if r.data_types %}<p class="meta">Exposed: {{ r.data_types|join(', ') }}</p>{% endif %}
+      {% if r.url and r.url is onion %}<p class="meta">Tor Browser address: <code>{{ r.url }}</code></p>{% endif %}
+    </div>
+    <form method="post" action="{{ url_for('set_status', finding_id=r.id, page=page, **query) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <select name="status" aria-label="Status of {{ r.title }}">
+        {% for s in statuses %}<option {{ 'selected' if r.status == s }}>{{ s }}</option>{% endfor %}</select>
+      <button>Save</button>
+    </form>
+  </article>
+  {% else %}
+  <p class="empty">{% if query %}Nothing matches these filters. <a href="/">Clear filters</a>{% else %}No leaks stored yet. Run <code>python -m leakwatch scan</code>.{% endif %}</p>
+  {% endfor %}
+
+  {% if pages > 1 %}
+  <nav aria-label="Pages">
+    {% if page > 1 %}<a href="{{ url_for('index', page=page-1, **query) }}">Newer</a>{% endif %}
+    <span>Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a href="{{ url_for('index', page=page+1, **query) }}">Older</a>{% endif %}
+  </nav>
+  {% endif %}
+
+  <section>
+    <h2>Sources</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Last success</th><th>Entries read</th><th>Problem</th></tr></thead>
+      <tbody>{% for s in sources %}
+        <tr><td>{{ s.name }}{% if s.tor %} <span class="tag">Tor</span>{% endif %}</td><td>{{ s.last_ok|ago }}</td>
+          <td>{{ '{:,}'.format(s.last_count) if s.last_count else '0' }}</td>
+          <td class="{{ 'problem' if s.last_error }}">{{ s.last_error or 'None' }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,5 @@
+requests[socks]>=2.32
+beautifulsoup4>=4.12
+PyYAML>=6.0
+defusedxml>=0.7
+Flask>=3.0
